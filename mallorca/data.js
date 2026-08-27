@@ -130,7 +130,7 @@ window.MALLORCA_SEED = [
     name: 'Jardins de Marivent',
     category: 'ausflug',
     area: 'Cala Major / Palma',
-    notes: 'Botanischer Garten. Eingeschränkte Öffnungszeiten, kostenfreier Eintritt.',
+    notes: 'Botanischer Garten mit permanenter Joan-Miró-Skulpturenausstellung. Kostenfreier Eintritt. Adresse: Av. Joan Miró 229.\nÖffnungszeiten: Winter (1. Okt–30. Apr) 9–16:30 Uhr, Sommer (1. Mai–30. Sep) 9–20 Uhr. Geschlossen in der Karwoche und vom 15. Juli bis 15. September.',
   },
   {
     id: 'seed-museu-sant-carles',

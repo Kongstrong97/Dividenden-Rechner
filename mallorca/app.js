@@ -24,7 +24,7 @@
 
   // ---------- State ----------
   let items = [];            // alle Einträge (inkl. soft-deleted)
-  let filterCat = 'all';
+  let view = 'home';         // 'home' | 'favorites' | 'all' | <kategorie-id>
   let query = '';
   let editingId = null;
   let pendingPhoto = undefined; // undefined = unverändert, null = entfernt, string = neues dataURL
@@ -76,17 +76,23 @@
   }
 
   // ---------- Rendering ----------
+  const activeItems = () => items.filter(i => !i.deleted);
+  const catCount = cid => activeItems().filter(i => i.category === cid).length;
+  const favCount = () => activeItems().filter(i => i.favorite).length;
+
   function visibleItems() {
-    let list = items.filter(i => !i.deleted);
-    if (filterCat !== 'all') list = list.filter(i => i.category === filterCat);
+    let list = activeItems();
     if (query) {
       const q = query.toLowerCase();
-      list = list.filter(i =>
+      return list.filter(i =>
         (i.name || '').toLowerCase().includes(q) ||
         (i.area || '').toLowerCase().includes(q) ||
         (i.notes || '').toLowerCase().includes(q));
     }
-    return list;
+    if (view === 'favorites') return list.filter(i => i.favorite);
+    if (view === 'all') return list;
+    if (view === 'home') return list;              // Home rendert Kacheln, nicht diese Liste
+    return list.filter(i => i.category === view);  // einzelne Kategorie
   }
 
   function sortItems(list) {
@@ -127,55 +133,109 @@
     </article>`;
   }
 
-  function render() {
-    const list = sortItems(visibleItems());
+  // Startseite mit großen Kategorie-Kacheln
+  function renderHome() {
+    const home = $('#home');
+    const total = activeItems().length;
+    const fav = favCount();
+    let html = '';
+
+    if (fav) {
+      html += `<button class="tile tile--fav tile--wide" data-view="favorites">
+        <span class="tile__icon">⭐</span>
+        <span class="tile__label">Favoriten</span>
+        <span class="tile__count">${fav}</span>
+      </button>`;
+    }
+
+    html += '<div class="tiles">';
+    for (const c of CATS) {
+      const n = catCount(c.id);
+      html += `<button class="tile" data-cat="${c.id}" data-view="${c.id}">
+        <span class="tile__icon">${c.icon}</span>
+        <span class="tile__label">${c.label}</span>
+        <span class="tile__count">${n}</span>
+      </button>`;
+    }
+    html += '</div>';
+
+    html += `<button class="tile tile--all tile--wide" data-view="all">
+      <span class="tile__icon">✨</span>
+      <span class="tile__label">Alle Orte anzeigen</span>
+      <span class="tile__count">${total}</span>
+    </button>`;
+
+    home.innerHTML = html;
+  }
+
+  // Listen-/Suchansicht
+  function renderList() {
     const container = $('#list');
     const empty = $('#empty');
+    const list = sortItems(visibleItems());
+    const grouped = (view === 'all' || query); // gruppierte Überschriften anzeigen
 
     if (!list.length) {
       container.innerHTML = '';
       empty.hidden = false;
-      empty.innerHTML = (items.filter(i => !i.deleted).length === 0)
-        ? 'Noch nichts hier. Tippe unten auf <strong>+</strong>, um deinen ersten Lieblingsort hinzuzufügen.'
-        : 'Keine Treffer für diese Suche/Filter.';
-    } else {
-      empty.hidden = true;
-      if (filterCat === 'all' && !query) {
-        // nach Kategorie gruppieren
-        let html = '';
-        for (const cid of CAT_ORDER) {
-          const group = list.filter(i => i.category === cid);
-          if (!group.length) continue;
-          const cat = CAT_MAP[cid];
-          html += `<h2 class="group-title">${cat.icon} ${cat.label}
-            <span class="count">${group.length}</span></h2>`;
-          html += group.map(cardHTML).join('');
-        }
-        container.innerHTML = html;
-      } else {
-        container.innerHTML = list.map(cardHTML).join('');
-      }
+      empty.innerHTML = query
+        ? 'Keine Treffer für „' + esc(query) + '“.'
+        : 'Hier ist noch nichts. Tippe unten auf <strong>+</strong>, um etwas hinzuzufügen.';
+      return;
     }
+    empty.hidden = true;
 
-    // Chips-Zähler
-    document.querySelectorAll('.chip').forEach(ch => {
-      ch.classList.toggle('is-active', ch.dataset.cat === filterCat);
-    });
-    $('#countInfo').textContent = items.filter(i => !i.deleted).length + ' Orte gespeichert';
+    if (grouped) {
+      let html = '';
+      for (const cid of CAT_ORDER) {
+        const group = list.filter(i => i.category === cid);
+        if (!group.length) continue;
+        const cat = CAT_MAP[cid];
+        html += `<h2 class="group-title">${cat.icon} ${cat.label}
+          <span class="count">${group.length}</span></h2>`;
+        html += group.map(cardHTML).join('');
+      }
+      container.innerHTML = html;
+    } else {
+      container.innerHTML = list.map(cardHTML).join('');
+    }
   }
 
-  function buildChips() {
-    const wrap = $('#chips');
-    const all = [{ id: 'all', label: 'Alle', icon: '✨' }, ...CATS];
-    wrap.innerHTML = all.map(c =>
-      `<button class="chip${c.id === 'all' ? ' is-active' : ''}" data-cat="${c.id}" role="tab">
-        <span>${c.icon}</span>${c.label}</button>`).join('');
-    wrap.addEventListener('click', e => {
-      const chip = e.target.closest('.chip');
-      if (!chip) return;
-      filterCat = chip.dataset.cat;
-      render();
-    });
+  // Hauptrouter: entscheidet zwischen Home-Kacheln und Liste
+  function render() {
+    const onHome = (view === 'home' && !query);
+    $('#home').hidden = !onHome;
+    $('#list').hidden = onHome;
+    $('#empty').hidden = true;
+
+    const back = $('#backbar');
+    if (onHome) {
+      back.hidden = true;
+      renderHome();
+    } else {
+      back.hidden = false;
+      let title = 'Alle Orte';
+      if (query) title = 'Suche';
+      else if (view === 'favorites') title = '⭐ Favoriten';
+      else if (CAT_MAP[view]) title = CAT_MAP[view].icon + ' ' + CAT_MAP[view].label;
+      $('#backTitle').textContent = title;
+      renderList();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    $('#countInfo').textContent = activeItems().length + ' Orte gespeichert';
+  }
+
+  // Navigation
+  function goTo(v) {
+    view = v;
+    if (v !== 'home') { const s = $('#search'); if (s) s.value = ''; query = ''; }
+    try { history.pushState({ view: v }, ''); } catch (e) {}
+    render();
+  }
+  function goHome() {
+    view = 'home'; query = '';
+    const s = $('#search'); if (s) s.value = '';
+    render();
   }
 
   function buildCategorySelect() {
@@ -522,6 +582,8 @@
   // ---------- Events ----------
   function wire() {
     document.addEventListener('click', e => {
+      const tile = e.target.closest('[data-view]');
+      if (tile) { goTo(tile.dataset.view); return; }
       const editBtn = e.target.closest('[data-edit]');
       if (editBtn) { openForm(editBtn.dataset.edit); return; }
       if (e.target.closest('[data-close]')) {
@@ -529,6 +591,8 @@
         if (settingsDialog.open) settingsDialog.close();
       }
     });
+    $('#backBtn').addEventListener('click', goHome);
+    window.addEventListener('popstate', () => { goHome(); });
     $('#addBtn').addEventListener('click', () => openForm());
     $('#placeForm').addEventListener('submit', submitForm);
     $('#deleteBtn').addEventListener('click', deleteCurrent);
@@ -563,7 +627,6 @@
     if (local && Array.isArray(local)) items = local;
     else { items = seed(); saveLocal(); }
 
-    buildChips();
     buildCategorySelect();
     wire();
     render();

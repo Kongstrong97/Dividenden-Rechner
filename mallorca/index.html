@@ -134,17 +134,23 @@
   </div>
 </header>
 
-<!-- ===================== SUCHE & FILTER ===================== -->
+<!-- ===================== SUCHE & NAVIGATION ===================== -->
 <div class="toolbar">
+  <div id="backbar" class="backbar" hidden>
+    <button id="backBtn" class="backbtn" aria-label="Zurück zur Übersicht">‹ Übersicht</button>
+    <span id="backTitle" class="backbar__title"></span>
+  </div>
   <div class="search">
     <span aria-hidden="true">🔎</span>
-    <input id="search" type="search" placeholder="Suchen … (Name, Ort, Notiz)" autocomplete="off" aria-label="Orte durchsuchen">
+    <input id="search" type="search" placeholder="Alles durchsuchen …" autocomplete="off" aria-label="Orte durchsuchen">
   </div>
-  <div id="chips" class="chips" role="tablist" aria-label="Kategorie filtern"></div>
 </div>
 
+<!-- ===================== HOME: KATEGORIE-KACHELN ===================== -->
+<section id="home" class="home" aria-label="Kategorien"></section>
+
 <!-- ===================== LISTE ===================== -->
-<main id="list" class="list" aria-live="polite"></main>
+<main id="list" class="list" aria-live="polite" hidden></main>
 
 <p id="empty" class="empty" hidden>Noch nichts hier. Tippe unten auf <strong>+</strong>, um deinen ersten Lieblingsort hinzuzufügen.</p>
 
